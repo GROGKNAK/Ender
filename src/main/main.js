@@ -23,6 +23,11 @@ const { Store, sha256 } = require('./store');
 
 const SMOKE = process.argv.includes('--smoke');
 const SHOTS = process.argv.includes('--shots');
+/* Screenshots framed for showing somebody, rather than for spotting a UI
+ * regression. Lives in scripts/, but has to run in here: the session and the
+ * exports are main-process work, so a window of its own would have a
+ * window.ender whose every call goes nowhere. */
+const CLIENT_SHOTS = process.argv.includes('--client-shots');
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const SAMPLES = path.join(__dirname, '..', '..', 'samples');
@@ -80,7 +85,7 @@ function createWindow() {
 
   mainWindow.loadFile(path.join(__dirname, '..', 'renderer', 'index.html'));
   mainWindow.once('ready-to-show', () => {
-    if (!SMOKE && !SHOTS) mainWindow.show();
+    if (!SMOKE && !SHOTS && !CLIENT_SHOTS) mainWindow.show();
   });
 
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
@@ -95,6 +100,17 @@ function createWindow() {
 
   if (SMOKE) runSmoke();
   if (SHOTS) runShots();
+  if (CLIENT_SHOTS) {
+    mainWindow.webContents.once('did-finish-load', () => {
+      require('../../scripts/client-shots').capture(mainWindow).then(
+        () => app.exit(0),
+        (err) => {
+          console.error('[client-shots] FAILED - ' + (err.stack || err.message));
+          app.exit(1);
+        }
+      );
+    });
+  }
 }
 
 /*
